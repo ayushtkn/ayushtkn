@@ -1,0 +1,144 @@
+operator:
+  image:
+    repository: ayushtkn/hive
+    tag: operator-4.3.0-SNAPSHOT
+    pullPolicy: Always
+cluster:
+  autoSuspend:
+    enabled: false
+  database:
+    driver: org.postgresql.Driver
+    driverJarUrl: https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar
+    passwordSecretRef:
+      key: password
+      name: hive-db-secret
+    type: postgres
+    url: jdbc:postgresql://postgres-postgresql:5432/metastore
+    username: hive
+  hiveServer2:
+    autoscaling:
+      enabled: false
+    configOverrides:
+      hive.metastore.warehouse.dir: s3a://hive/polaris-warehouse
+      hive.scheduled.queries.executor.enabled: "false"
+      hive.security.authenticator.manager: org.apache.hadoop.hive.ql.security.SessionStateUserAuthenticator
+      hive.security.authorization.enabled: "true"
+      hive.security.authorization.manager: org.apache.ranger.authorization.hive.authorizer.RangerHiveAuthorizerFactory
+      hive.notification.event.poll.interval: "0"
+      iceberg.catalog.hive_catalog.credential: "$POLARIS_CREDENTIAL"
+      iceberg.catalog.hive_catalog.header.X-Iceberg-Access-Delegation: vended-credentials
+      iceberg.catalog.hive_catalog.io-impl: org.apache.iceberg.hadoop.HadoopFileIO
+      iceberg.catalog.hive_catalog.client.region: us-west-2
+      iceberg.catalog.hive_catalog.oauth2-server-uri: http://polaris:8181/api/catalog/v1/oauth/tokens
+      iceberg.catalog.hive_catalog.rest.auth.type: oauth2
+      iceberg.catalog.hive_catalog.scope: PRINCIPAL_ROLE:ALL
+      iceberg.catalog.hive_catalog.type: rest
+      iceberg.catalog.hive_catalog.uri: http://polaris:8181/api/catalog
+      iceberg.catalog.hive_catalog.warehouse: hive_catalog
+      metastore.catalog.default: hive_catalog
+      metastore.client.impl: org.apache.iceberg.hive.rest.catalog.client.HiveRESTCatalogClient
+      ranger.plugin.hive.forceSecureEndpointAccess: "false"
+      ranger.plugin.hive.policy.pollIntervalMs: "10000"
+      ranger.plugin.hive.policy.rest.url: http://ranger-admin:6080
+      ranger.plugin.hive.service.name: hive_dev
+    externalJars:
+    - https://repository.apache.org/content/repositories/snapshots/org/apache/ranger/ranger-hive-plugin/3.0.0-SNAPSHOT/ranger-hive-plugin-3.0.0-20261215.004818-1782.jar
+    - https://repository.apache.org/content/repositories/snapshots/org/apache/ranger/ranger-hive-plugin-shim/3.0.0-SNAPSHOT/ranger-hive-plugin-shim-3.0.0-20261215.004818-1743.jar
+    - https://repository.apache.org/content/repositories/snapshots/org/apache/ranger/ranger-plugins-common/3.0.0-SNAPSHOT/ranger-plugins-common-3.0.0-20261215.004818-1843.jar
+    - https://repository.apache.org/content/repositories/snapshots/org/apache/ranger/ranger-audit-core/3.0.0-SNAPSHOT/ranger-audit-core-3.0.0-20261215.004818-501.jar
+    - https://repository.apache.org/content/repositories/snapshots/org/apache/ranger/ranger-authz-api/3.0.0-SNAPSHOT/ranger-authz-api-3.0.0-20261215.004818-394.jar
+    - https://repository.apache.org/content/repositories/snapshots/org/apache/ranger/ranger-plugin-classloader/3.0.0-SNAPSHOT/ranger-plugin-classloader-3.0.0-20261215.004818-1858.jar
+    - https://repository.apache.org/content/repositories/snapshots/org/apache/ranger/ranger-plugins-cred/3.0.0-SNAPSHOT/ranger-plugins-cred-3.0.0-20261215.004818-1861.jar
+    - https://repository.apache.org/content/repositories/snapshots/org/apache/ranger/ugsync-util/3.0.0-SNAPSHOT/ugsync-util-3.0.0-20261215.004818-1718.jar
+    - https://repository.apache.org/content/repositories/snapshots/org/apache/ranger/ranger-util/3.0.0-SNAPSHOT/ranger-util-3.0.0-20261215.004818-1792.jar
+    - https://repo1.maven.org/maven2/com/kstruct/gethostname4j/1.0.0/gethostname4j-1.0.0.jar
+    - https://repo1.maven.org/maven2/org/openjdk/nashorn/nashorn-core/15.4/nashorn-core-15.4.jar
+    - https://repo1.maven.org/maven2/org/glassfish/jersey/core/jersey-client/2.47/jersey-client-2.47.jar
+    - https://repo1.maven.org/maven2/org/glassfish/jersey/core/jersey-common/2.47/jersey-common-2.47.jar
+    - https://repo1.maven.org/maven2/org/glassfish/jersey/media/jersey-media-json-jackson/2.47/jersey-media-json-jackson-2.47.jar
+    - https://repo1.maven.org/maven2/org/glassfish/jersey/ext/jersey-entity-filtering/2.47/jersey-entity-filtering-2.47.jar
+    - https://repo1.maven.org/maven2/jakarta/ws/rs/jakarta.ws.rs-api/2.1.6/jakarta.ws.rs-api-2.1.6.jar
+    envVars:
+    - name: POLARIS_CREDENTIAL
+      valueFrom:
+        secretKeyRef:
+          name: hive-s3-creds
+          key: polaris-credential
+    extraVolumeMounts:
+    - mountPath: /opt/hive/conf/ranger-hive-security.xml
+      name: ranger-config
+      subPath: ranger-hive-security.xml
+    - mountPath: /opt/hive/conf/ranger-hive-audit.xml
+      name: ranger-config
+      subPath: ranger-hive-audit.xml
+    - mountPath: /opt/hive/conf/ranger-policymgr-ssl.xml
+      name: ranger-config
+      subPath: ranger-policymgr-ssl.xml
+    - mountPath: /opt/hive/lib/ranger-plugin-util-compat.jar
+      name: ranger-compat
+      subPath: ranger-plugin-util-compat.jar
+    - mountPath: /opt/hive/conf/hive-env.sh
+      name: hive-env
+      subPath: hive-env.sh
+    extraVolumes:
+    - configMap:
+        name: ranger-hive-security
+      name: ranger-config
+    - configMap:
+        name: ranger-compat-jar
+      name: ranger-compat
+    - configMap:
+        name: hive-env-sh
+      name: hive-env
+    replicas: 2
+  image: ayushtkn/hive:4.3.0-SNAPSHOT
+  imagePullPolicy: Always
+  llapClusterRouting: user:default=llap0
+  llapClusters:
+  - autoscaling:
+      enabled: true
+      minReplicas: 1
+      scaleUpThreshold: 1
+    configOverrides:
+      hive.llap.daemon.task.scheduler.wait.queue.size: "1"
+      hive.metastore.warehouse.dir: s3a://hive/polaris-warehouse
+      iceberg.catalog.hive_catalog.io-impl: org.apache.iceberg.hadoop.HadoopFileIO
+      iceberg.catalog.hive_catalog.type: rest
+      iceberg.catalog.hive_catalog.uri: http://polaris:8181/api/catalog
+      iceberg.catalog.hive_catalog.warehouse: hive_catalog
+      metastore.catalog.default: hive_catalog
+      metastore.client.impl: org.apache.iceberg.hive.rest.catalog.client.HiveRESTCatalogClient
+    name: llap0
+    replicas: 2
+    tezAm:
+      autoscaling:
+        enabled: true
+        metricsScrapeIntervalSeconds: 10
+        minReplicas: 1
+        scaleDownStabilizationSeconds: 60
+      replicas: 2
+  metastore:
+    enabled: "false"
+    warehouseDir: s3a://hive/polaris-warehouse
+  storage:
+    coreSiteOverrides:
+      fs.defaultFS: s3a://hive
+      fs.s3.impl: org.apache.hadoop.fs.s3a.S3AFileSystem
+      fs.s3a.endpoint: http://oz-s3g-rest:9878/
+      fs.s3a.path.style.access: "true"
+      hadoop.security.authentication: simple
+    envVars:
+    - name: HADOOP_OPTIONAL_TOOLS
+      value: hadoop-aws
+    - name: AWS_ACCESS_KEY_ID
+      valueFrom:
+        secretKeyRef:
+          name: hive-s3-creds
+          key: aws-access-key
+    - name: AWS_SECRET_ACCESS_KEY
+      valueFrom:
+        secretKeyRef:
+          name: hive-s3-creds
+          key: aws-secret-key
+  zookeeper:
+    quorum: zookeeper:2181

@@ -1,0 +1,165 @@
+image:
+  repository: ayushtkn/ozone
+  tag: 2.3.0-SNAPSHOT
+  pullPolicy: Always
+configuration:
+  files:
+    'krb5.conf': |-
+      [libdefaults]
+        default_realm = EXAMPLE.COM
+        dns_lookup_realm = false
+        dns_lookup_kdc = false
+      [realms]
+        EXAMPLE.COM = {
+          kdc = kdc:88
+          admin_server = kdc:749
+        }
+  filesFrom:
+    - secret:
+        name: ozone-keytabs
+    - secret:
+        name: ozone-ranger-jars
+om:
+  replicas: 1
+  env:
+    - name: OZONE_MANAGER_CLASSPATH
+      value: "/opt/hadoop/etc/hadoop/ranger-ozone-plugin-2.9.0.jar:/opt/hadoop/etc/hadoop/ranger-ozone-plugin-shim-2.9.0.jar"
+datanode:
+  replicas: 3
+env:
+  - name: OZONE_OPTS
+    value: "-Djava.security.krb5.conf=/opt/hadoop/etc/hadoop/krb5.conf"
+  - name: KRB5_CONFIG
+    value: "/opt/hadoop/etc/hadoop/krb5.conf"
+  - name: OZONE-SITE.XML_ozone.om.enable.filesystem.paths
+    value: "true"
+  - name: OZONE-SITE.XML_ozone.replication
+    value: "THREE"
+  - name: OZONE-SITE.XML_ozone.replication.type
+    value: "RATIS"
+  - name: OZONE-SITE.XML_ozone.acl.enabled
+    value: "true"
+  - name: OZONE-SITE.XML_ozone.acl.authorizer.class
+    value: org.apache.ranger.authorization.ozone.authorizer.RangerOzoneAuthorizer
+  - name: OZONE-SITE.XML_ozone.s3g.domain.name
+    value: oz-s3g-rest
+  # --- STS ---
+  - name: OZONE-SITE.XML_ozone.s3g.sts.enabled
+    value: "true"
+  - name: OZONE-SITE.XML_ozone.s3g.sts.token.duration
+    value: 3600s
+  - name: OZONE-SITE.XML_ozone.s3g.sts.http.enabled
+    value: "true"
+  - name: OZONE-SITE.XML_ozone.s3g.secret.http.enabled
+    value: "true"
+  # --- Ranger plugin for Ozone ---
+  - name: RANGER-OZONE-SECURITY.XML_ranger.plugin.ozone.service.name
+    value: ozone_dev
+  - name: RANGER-OZONE-SECURITY.XML_ranger.plugin.ozone.policy.rest.url
+    value: http://ranger-admin:6080
+  - name: RANGER-OZONE-SECURITY.XML_ranger.plugin.ozone.policy.pollIntervalMs
+    value: "10000"
+  - name: RANGER-OZONE-SECURITY.XML_ranger.plugin.ozone.policy.rest.client.username
+    value: admin
+  - name: RANGER-OZONE-SECURITY.XML_ranger.plugin.ozone.policy.rest.client.password
+    value: RangerAdminPassword1!
+  - name: RANGER-OZONE-SECURITY.XML_ranger.plugin.ozone.forceSecureEndpointAccess
+    value: "false"
+  - name: RANGER-OZONE-SECURITY.XML_ranger.plugin.ozone.forceNonKerberos
+    value: "true"
+  - name: RANGER-OZONE-SECURITY.XML_hadoop.security.authentication
+    value: simple
+  - name: RANGER-OZONE-AUDIT.XML_xasecure.audit.is.enabled
+    value: "false"
+  # --- Kerberos ---
+  - name: OZONE-SITE.XML_ozone.security.enabled
+    value: "true"
+  - name: OZONE-SITE.XML_hdds.block.token.enabled
+    value: "true"
+  - name: OZONE-SITE.XML_hdds.container.token.enabled
+    value: "true"
+  - name: OZONE-SITE.XML_hdds.grpc.tls.enabled
+    value: "true"
+  - name: CORE-SITE.XML_hadoop.security.authentication
+    value: kerberos
+  - name: CORE-SITE.XML_hadoop.security.auth_to_local
+    value: DEFAULT
+  - name: CORE-SITE.XML_hadoop.security.authorization
+    value: "true"
+  - name: HADOOP-POLICY.XML_ozone.om.security.client.protocol.acl
+    value: "*"
+  - name: HADOOP-POLICY.XML_hdds.security.client.datanode.container.protocol.acl
+    value: "*"
+  - name: HADOOP-POLICY.XML_hdds.security.client.scm.container.protocol.acl
+    value: "*"
+  - name: HADOOP-POLICY.XML_hdds.security.client.scm.block.protocol.acl
+    value: "*"
+  - name: HADOOP-POLICY.XML_hdds.security.client.scm.certificate.protocol.acl
+    value: "*"
+  - name: HADOOP-POLICY.XML_hdds.security.client.scm.secretkey.datanode.protocol.acl
+    value: "*"
+  - name: HADOOP-POLICY.XML_hdds.security.client.scm.secretkey.om.protocol.acl
+    value: "*"
+  - name: HADOOP-POLICY.XML_hdds.security.client.scm.secretkey.scm.protocol.acl
+    value: "*"
+  - name: HADOOP-POLICY.XML_ozone.security.reconfigure.protocol.acl
+    value: "*"
+  - name: CORE-SITE.XML_hadoop.http.authentication.signature.secret.file
+    value: "/opt/hadoop/etc/hadoop/http_secret"
+  - name: OZONE-SITE.XML_ozone.security.http.kerberos.enabled
+    value: "true"
+  - name: OZONE-SITE.XML_ozone.administrators
+    value: "testuser,om,scm,s3g,recon,hadoop,root,polaris-svc"
+  - name: OZONE-SITE.XML_ozone.s3.administrators
+    value: "testuser,s3g,polaris-svc"
+  - name: OZONE-SITE.XML_hdds.secret.key.rotate.duration
+    value: 5m
+  - name: OZONE-SITE.XML_hdds.secret.key.rotate.check.duration
+    value: 1m
+  - name: OZONE-SITE.XML_hdds.secret.key.expiry.duration
+    value: 8d
+  - name: OZONE_DATANODE_SECURE_USER
+    value: root
+  # Kerberos principals & keytabs — paths point to config dir (mounted via filesFrom)
+  - name: OZONE-SITE.XML_hdds.scm.kerberos.principal
+    value: scm/oz-scm-0.oz-scm-headless.default.svc.cluster.local@EXAMPLE.COM
+  - name: OZONE-SITE.XML_hdds.scm.kerberos.keytab.file
+    value: "/opt/hadoop/etc/hadoop/scm.keytab"
+  - name: OZONE-SITE.XML_ozone.om.kerberos.principal
+    value: om/oz-om-0.oz-om-headless.default.svc.cluster.local@EXAMPLE.COM
+  - name: OZONE-SITE.XML_ozone.om.kerberos.keytab.file
+    value: "/opt/hadoop/etc/hadoop/om.keytab"
+  - name: OZONE-SITE.XML_ozone.s3g.kerberos.principal
+    value: s3g/oz-s3g-0.oz-s3g-headless.default.svc.cluster.local@EXAMPLE.COM
+  - name: OZONE-SITE.XML_ozone.s3g.kerberos.keytab.file
+    value: "/opt/hadoop/etc/hadoop/s3g.keytab"
+  - name: OZONE-SITE.XML_hdds.datanode.kerberos.principal
+    value: dn/_HOST@EXAMPLE.COM
+  - name: OZONE-SITE.XML_hdds.datanode.kerberos.keytab.file
+    value: "/opt/hadoop/etc/hadoop/dn.keytab"
+  # HTTP auth type = simple
+  - name: OZONE-SITE.XML_hdds.scm.http.auth.type
+    value: simple
+  - name: OZONE-SITE.XML_ozone.om.http.auth.type
+    value: simple
+  - name: OZONE-SITE.XML_hdds.datanode.http.auth.type
+    value: simple
+  - name: OZONE-SITE.XML_ozone.s3g.http.auth.type
+    value: simple
+  # HTTP Kerberos principals
+  - name: OZONE-SITE.XML_hdds.scm.http.auth.kerberos.principal
+    value: HTTP/oz-scm-0.oz-scm-headless.default.svc.cluster.local@EXAMPLE.COM
+  - name: OZONE-SITE.XML_hdds.scm.http.auth.kerberos.keytab
+    value: "/opt/hadoop/etc/hadoop/scm.keytab"
+  - name: OZONE-SITE.XML_ozone.om.http.auth.kerberos.principal
+    value: HTTP/oz-om-0.oz-om-headless.default.svc.cluster.local@EXAMPLE.COM
+  - name: OZONE-SITE.XML_ozone.om.http.auth.kerberos.keytab
+    value: "/opt/hadoop/etc/hadoop/om.keytab"
+  - name: OZONE-SITE.XML_ozone.s3g.http.auth.kerberos.principal
+    value: HTTP/oz-s3g-0.oz-s3g-headless.default.svc.cluster.local@EXAMPLE.COM
+  - name: OZONE-SITE.XML_ozone.s3g.http.auth.kerberos.keytab
+    value: "/opt/hadoop/etc/hadoop/s3g.keytab"
+  - name: OZONE-SITE.XML_hdds.datanode.http.auth.kerberos.principal
+    value: HTTP/_HOST@EXAMPLE.COM
+  - name: OZONE-SITE.XML_hdds.datanode.http.auth.kerberos.keytab
+    value: "/opt/hadoop/etc/hadoop/dn.keytab"

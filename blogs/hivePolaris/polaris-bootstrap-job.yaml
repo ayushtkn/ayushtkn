@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: polaris-bootstrap
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bootstrap
+          image: apache/polaris-admin-tool:latest
+          command: ["java"]
+          args:
+            - "-Dpolaris.persistence.type=relational-jdbc"
+            - "-Dquarkus.datasource.jdbc.url=jdbc:postgresql://postgres-postgresql:5432/polaris"
+            - "-Dquarkus.datasource.username=polaris"
+            - "-Dquarkus.datasource.password=polaris123"
+            - "-Dquarkus.datasource.jdbc.additional-jdbc-properties.currentSchema=polaris_schema"
+            - "-jar"
+            - "/deployments/polaris-admin-tool.jar"
+            - "bootstrap"
+            - "-r"
+            - "POLARIS"
+            - "-c"
+            - "POLARIS,root,s3cr3t"

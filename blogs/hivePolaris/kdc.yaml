@@ -1,0 +1,113 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kdc-init-script
+data:
+  init-kdc.sh: |
+    #!/usr/bin/env bash
+    set -eux -o pipefail
+
+    export_keytab() {
+      kadmin.local -q "addprinc -randkey $1@EXAMPLE.COM"
+      kadmin.local -q "ktadd -norandkey -k /etc/security/keytabs/$2.keytab $1@EXAMPLE.COM"
+    }
+
+    rm -f /etc/security/keytabs/*.keytab
+
+    OM_FQDN="oz-om-0.oz-om-headless.default.svc.cluster.local"
+    SCM_FQDN="oz-scm-0.oz-scm-headless.default.svc.cluster.local"
+    S3G_FQDN="oz-s3g-0.oz-s3g-headless.default.svc.cluster.local"
+    DN0_FQDN="oz-datanode-0.oz-datanode-headless.default.svc.cluster.local"
+    DN1_FQDN="oz-datanode-1.oz-datanode-headless.default.svc.cluster.local"
+    DN2_FQDN="oz-datanode-2.oz-datanode-headless.default.svc.cluster.local"
+
+    export_keytab "scm/${SCM_FQDN}" scm
+    export_keytab "HTTP/${SCM_FQDN}" scm
+    export_keytab "testuser/${SCM_FQDN}" scm
+
+    export_keytab "om/${OM_FQDN}" om
+    export_keytab "HTTP/${OM_FQDN}" om
+    export_keytab "testuser/${OM_FQDN}" om
+
+    export_keytab "s3g/${S3G_FQDN}" s3g
+    export_keytab "HTTP/${S3G_FQDN}" s3g
+    export_keytab "testuser/${S3G_FQDN}" s3g
+
+    for dn_fqdn in "${DN0_FQDN}" "${DN1_FQDN}" "${DN2_FQDN}"; do
+      export_keytab "dn/${dn_fqdn}" dn
+      export_keytab "HTTP/${dn_fqdn}" dn
+    done
+
+    export_keytab "HTTP/${SCM_FQDN}" HTTP
+    export_keytab "HTTP/${OM_FQDN}" HTTP
+    export_keytab "HTTP/${S3G_FQDN}" HTTP
+    export_keytab "HTTP/oz" HTTP
+
+    export_keytab "testuser/client" testuser
+    export_keytab "testuser/${OM_FQDN}" testuser
+    export_keytab "testuser/${S3G_FQDN}" testuser
+    export_keytab "testuser/${SCM_FQDN}" testuser
+
+    export_keytab "svc-iceberg-rest-catalog/${S3G_FQDN}" svc-iceberg-rest-catalog
+
+    chmod 755 /etc/security/keytabs/*.keytab
+    chown 1000. /etc/security/keytabs/*.keytab
+
+    echo "=== Keytabs generated ==="
+    ls -la /etc/security/keytabs/
+    echo "=== KDC ready ==="
+    krb5kdc -n
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kdc
+spec:
+  selector:
+    app: kdc
+  ports:
+    - name: kdc-tcp
+      port: 88
+      protocol: TCP
+    - name: kdc-udp
+      port: 88
+      protocol: UDP
+    - name: kadmin
+      port: 749
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kdc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kdc
+  template:
+    metadata:
+      labels:
+        app: kdc
+    spec:
+      containers:
+        - name: kdc
+          image: ghcr.io/apache/ozone-testkrb5:20260507-1
+          command: ["/bin/bash", "/scripts/init-kdc.sh"]
+          readinessProbe:
+            exec:
+              command: ["ls", "/etc/security/keytabs/om.keytab"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+            - name: keytabs
+              mountPath: /etc/security/keytabs
+      volumes:
+        - name: scripts
+          configMap:
+            name: kdc-init-script
+            defaultMode: 0755
+        - name: keytabs
+          emptyDir: {}

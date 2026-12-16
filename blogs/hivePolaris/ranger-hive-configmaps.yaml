@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ranger-hive-security
+data:
+  ranger-hive-security.xml: |
+    <?xml version="1.0"?>
+    <configuration>
+      <property>
+        <name>ranger.plugin.hive.service.name</name>
+        <value>hive_dev</value>
+      </property>
+      <property>
+        <name>ranger.plugin.hive.policy.source.impl</name>
+        <value>org.apache.ranger.admin.client.RangerAdminRESTClient</value>
+      </property>
+      <property>
+        <name>ranger.plugin.hive.policy.rest.url</name>
+        <value>http://ranger-admin:6080</value>
+      </property>
+      <property>
+        <name>ranger.plugin.hive.policy.rest.ssl.config.file</name>
+        <value>/opt/hive/conf/ranger-policymgr-ssl.xml</value>
+      </property>
+      <property>
+        <name>ranger.plugin.hive.policy.pollIntervalMs</name>
+        <value>10000</value>
+      </property>
+      <property>
+        <name>ranger.plugin.hive.policy.cache.dir</name>
+        <value>/tmp/ranger-hive-cache</value>
+      </property>
+      <property>
+        <name>ranger.plugin.hive.urlauth.filesystem.schemes</name>
+        <value>hdfs:</value>
+      </property>
+      <property>
+        <name>ranger.plugin.hive.forceSecureEndpointAccess</name>
+        <value>false</value>
+      </property>
+      <property>
+        <name>ranger.plugin.hive.forceNonKerberos</name>
+        <value>true</value>
+      </property>
+    </configuration>
+  ranger-hive-audit.xml: |
+    <?xml version="1.0"?>
+    <configuration>
+      <property>
+        <name>xasecure.audit.is.enabled</name>
+        <value>false</value>
+      </property>
+    </configuration>
+  ranger-policymgr-ssl.xml: |
+    <?xml version="1.0"?>
+    <configuration>
+      <property>
+        <name>hadoop.security.authentication</name>
+        <value>simple</value>
+      </property>
+    </configuration>

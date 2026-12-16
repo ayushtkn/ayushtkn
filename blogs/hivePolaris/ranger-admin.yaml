@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ranger-admin
+spec:
+  selector:
+    app: ranger-admin
+  ports:
+    - name: http
+      port: 6080
+      targetPort: 6080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ranger-admin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ranger-admin
+  template:
+    metadata:
+      labels:
+        app: ranger-admin
+    spec:
+      initContainers:
+        - name: download-pg-driver
+          image: curlimages/curl:8.10.1
+          command: ["sh", "-c", "curl -fSL https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar -o /drivers/postgresql.jar"]
+          volumeMounts:
+            - name: driver-vol
+              mountPath: /drivers
+      containers:
+        - name: ranger-admin
+          image: apache/ranger:2.8.0
+          securityContext:
+            runAsUser: 0
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              RANGER_HOME="/opt/ranger/ranger-2.8.0-admin"
+              PROP="$RANGER_HOME/install.properties"
+              sed -i \
+                -e 's|^DB_FLAVOR=.*|DB_FLAVOR=POSTGRES|' \
+                -e 's|^SQL_CONNECTOR_JAR=.*|SQL_CONNECTOR_JAR=/opt/ranger/postgresql.jar|' \
+                -e 's|^audit_store=.*|audit_store=|' \
+                -e 's|^db_host=.*|db_host=postgres-postgresql|' \
+                -e 's|^db_name=.*|db_name=ranger|' \
+                -e 's|^db_user=.*|db_user=ranger|' \
+                -e 's|^db_password=.*|db_password=ranger123|' \
+                -e 's|^db_root_user=.*|db_root_user=postgres|' \
+                -e "s|^db_root_password=.*|db_root_password=${PG_ROOT_PASS}|" \
+                -e 's|^setup_mode=.*|setup_mode=SeparateDBA|' \
+                -e 's|^rangerAdmin_password=.*|rangerAdmin_password=RangerAdminPassword1!|' \
+                -e 's|^rangerTagsync_password=.*|rangerTagsync_password=RangerPassword1!|' \
+                -e 's|^rangerUsersync_password=.*|rangerUsersync_password=RangerPassword1!|' \
+                -e 's|^keyadmin_password=.*|keyadmin_password=RangerPassword1!|' \
+                "$PROP"
+              mkdir -p "$RANGER_HOME/ews/logs" /var/log/ranger/admin
+              cd "$RANGER_HOME"
+              ./setup.sh
+              "$RANGER_HOME/ews/ranger-admin-services.sh" start
+              touch /var/log/ranger/admin/catalina.out "$RANGER_HOME/ews/logs/catalina.out" "$RANGER_HOME/logfile"
+              tail -F "$RANGER_HOME/ews/logs/catalina.out" /var/log/ranger/admin/catalina.out "$RANGER_HOME/logfile"
+          env:
+            - name: PG_ROOT_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-postgresql
+                  key: postgres-password
+          ports:
+            - containerPort: 6080
+          readinessProbe:
+            tcpSocket:
+              port: 6080
+            initialDelaySeconds: 25
+            periodSeconds: 5
+          resources:
+            limits:
+              memory: 2Gi
+            requests:
+              memory: 1Gi
+          volumeMounts:
+            - name: driver-vol
+              mountPath: /opt/ranger/postgresql.jar
+              subPath: postgresql.jar
+      volumes:
+        - name: driver-vol
+          emptyDir: {}

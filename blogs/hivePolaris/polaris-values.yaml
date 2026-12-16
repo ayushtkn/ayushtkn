@@ -1,0 +1,36 @@
+image:
+  repository: apache/polaris
+  tag: "latest"
+
+persistence:
+  type: relational-jdbc
+  relationalJdbc:
+    secret:
+      name: polaris-persistence
+      username: username
+      password: password
+      jdbcUrl: jdbcUrl
+    additionalJdbcProperties:
+      currentSchema: polaris_schema
+
+features:
+  ALLOW_SETTING_S3_ENDPOINTS: true
+
+extraEnv:
+  - name: AWS_REGION
+    value: "us-west-2"
+  - name: AWS_ACCESS_KEY_ID
+    valueFrom:
+      secretKeyRef:
+        name: polaris-s3-creds
+        key: access-key
+  - name: AWS_SECRET_ACCESS_KEY
+    valueFrom:
+      secretKeyRef:
+        name: polaris-s3-creds
+        key: secret-key
+  - name: POLARIS_BOOTSTRAP_CREDENTIALS
+    valueFrom:
+      secretKeyRef:
+        name: polaris-bootstrap-creds
+        key: credentials
